@@ -9,7 +9,7 @@ A CoverOps Marketplace kit. Cost Explorer answers the common questions; the Cost
 | Resource | Why | Cost |
 |---|---|---|
 | Data Exports CUR 2.0 export, daily, Parquet, with resource ids | Every line of the bill, refreshed daily | Free (export) |
-| S3 bucket, encrypted, public access blocked, HTTPS only, writable only by AWS billing for this account | Holds the report and query results | Under ₹50/month for most startups (S3 storage) |
+| S3 bucket, encrypted, public access blocked, HTTPS only, and writable by AWS billing only under `cur/` and only for this account's exports | Holds the report and query results | Under ₹50/month for most startups (S3 storage) |
 | Glue database and table with partition projection | Athena finds each month's folder itself: no crawler runs or bills | Free |
 | Athena workgroup: queries scanning over 1 GB are refused, results deleted after 30 days | A runaway query cannot run up a bill | US$5 per TB scanned, list price |
 | Four saved queries | Cost by service this month, top 20 resources, untagged spend, daily cost for 30 days | Free |
@@ -43,11 +43,14 @@ Full example: [`examples/basic`](examples/basic).
 | `cost_centre` | Cost centre or budget line for the CostCentre tag, e.g. engineering. | `engineering` |
 | `bucket_name` | Name of the new S3 bucket for the report and Athena results. Leave null for <project>-cur-<account id>. | `null` |
 | `force_destroy` | Let `terraform destroy` delete the bucket with the reports in it. Leave false outside tests. | `false` |
-| `results_expire_days` | Delete Athena query results after this many days (the reports themselves are kept). | `30` |
+| `results_expire_days` | Delete Athena query results after this many days, 1 to 365 (the reports themselves are kept). | `30` |
 | `extra_tags` | More tags to add to everything this kit creates. | `{}` |
 
 ## Outputs
 `tags`, `bucket`, `athena_workgroup`, `athena_table`.
+
+## Test it offline
+`terraform test` checks the kit without AWS credentials, resources or cost: the bucket is named after the account and keeps its reports on destroy, public access is blocked, the workgroup refuses queries scanning over 1 GB and cannot be overridden, the Glue table's columns all appear in the export's `SELECT`, and the four saved queries read this kit's own table. Needs Terraform 1.7+ (the module itself runs on 1.6).
 
 ## Good to know
 - The first data arrives within 24 hours. AWS can fill in earlier months on request (a Billing support case).

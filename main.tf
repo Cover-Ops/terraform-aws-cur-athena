@@ -98,21 +98,25 @@ resource "aws_s3_bucket_lifecycle_configuration" "cur" {
 
 # Only AWS billing, for this account's exports, may write here.
 data "aws_iam_policy_document" "cur" {
+  # Billing writes the report under cur/ and nowhere else; it reads the policy to check it may.
   statement {
     sid = "DataExportsWrite"
     principals {
       type        = "Service"
       identifiers = ["billingreports.amazonaws.com", "bcm-data-exports.amazonaws.com"]
     }
-    actions   = ["s3:PutObject", "s3:GetBucketPolicy"]
-    resources = [aws_s3_bucket.cur.arn, "${aws_s3_bucket.cur.arn}/*"]
+    actions = ["s3:PutObject", "s3:GetBucketPolicy"]
+    # PutObject only under cur/, where the export writes: not over athena-results/ or anything
+    # else in the bucket. GetBucketPolicy applies to the bucket; neither action can match the
+    # other's resource, so one statement grants exactly these two things.
+    resources = [aws_s3_bucket.cur.arn, "${aws_s3_bucket.cur.arn}/cur/*"]
     condition {
-      test     = "StringLike"
+      test     = "StringEquals"
       variable = "aws:SourceAccount"
       values   = [local.acct]
     }
     condition {
-      test     = "StringLike"
+      test     = "ArnLike"
       variable = "aws:SourceArn"
       values = [
         "${local.arn}:cur:us-east-1:${local.acct}:definition/*",
@@ -120,6 +124,7 @@ data "aws_iam_policy_document" "cur" {
       ]
     }
   }
+
   statement {
     sid     = "HttpsOnly"
     effect  = "Deny"
